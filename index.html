@@ -23,7 +23,7 @@ button.sec{background:var(--line);color:var(--tx)}button.del{background:none;col
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.chips button{white-space:nowrap;padding:7px 12px}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:16px 4px}nav button.on{color:var(--ac)}
+nav button{flex:1;font-size:13px;background:none;color:var(--mut);border-radius:0;padding:16px 4px}nav button.on{color:var(--ac)}
 .wide{width:100%;margin-top:8px}
 dialog{border:0;border-radius:18px;background:var(--card);color:var(--tx);width:min(92vw,420px);padding:18px;max-height:85vh}
 dialog::backdrop{background:#0008}
@@ -31,6 +31,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);min-height:44px}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .hist{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+#add{display:flex;gap:8px}#add button{width:52px}
+.week{display:flex;gap:4px;margin-top:6px}.week i{width:10px;height:10px;border-radius:3px;background:var(--line)}.week i.on{background:var(--ac)}
 </style>
 </head>
 <body>

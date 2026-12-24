@@ -1,6 +1,6 @@
 const KEY='upkeep:data',CATS=['Casa','Perro','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
 const $=s=>document.querySelector(s);
-let db={records:[],due:[],lastBackup:null};
+let db={records:[],due:[],habits:[],items:[],lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 let tab='hoy',cat='Todo';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('No se pudo guardar en este teléfono.')}render()};
@@ -28,26 +28,45 @@ function dueCard(v){
  const t=d<0?'Venció hace '+days(-d):d===0?'Vence hoy':'Vence en '+days(d);
  return `<div class="card"><div class="info" data-due="${v.id}"><b>${esc(v.name)}</b><div class="sub ${d<0?'bad':d<=v.warn?'warn':''}">${v.type} · ${t} · ${fmt(v.date)}</div></div>${v.repeat&&dueSoon(v)?`<button data-renew="${v.id}">Renovado</button>`:''}</div>`}
 
+const shift=(s,n)=>new Date((num(s)+n)*864e5).toISOString().slice(0,10);
+// A streak stays alive until a full day is missed, so today may still be pending.
+function streak(h){let d=h.log.includes(today())?today():shift(today(),-1),n=0;while(h.log.includes(d)){n++;d=shift(d,-1)}return n}
+function habitCard(h){
+ const done=h.log.includes(today());
+ const week=[6,5,4,3,2,1,0].map(i=>`<i class="${h.log.includes(shift(today(),-i))?'on':''}"></i>`).join('');
+ return `<div class="card"><div class="info" data-hab="${h.id}"><b>${esc(h.name)}</b><div class="sub">Racha: ${days(streak(h))}</div><div class="week">${week}</div></div><button class="${done?'sec':''}" data-check="${h.id}">${done?'✓ Hecho':'Marcar'}</button></div>`}
+const itemCard=i=>`<div class="card"><div class="info" data-item="${i.id}"><b>${esc(i.name)}</b></div><button class="${i.buy?'':'sec'}" data-move="${i.id}">${i.buy?'Comprado':'Se acabó'}</button></div>`;
+
 function render(){
  let h='';
  const sorted=[...db.due].sort((a,b)=>a.date.localeCompare(b.date));
  if(tab==='hoy'){
   const v=sorted.filter(dueSoon),r=db.records.filter(recordDue);
+  const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy).length;
   h='<h1>Hoy</h1>';
   if(v.length)h+='<h2>Vencimientos</h2>'+v.map(dueCard).join('');
   if(r.length)h+='<h2>Ya toca</h2>'+r.map(recordCard).join('');
-  if(!v.length&&!r.length)h+=`<div class="empty">${db.due.length||db.records.length?'Todo al corriente ✓':'Agrega tu primer registro o vencimiento en las pestañas de abajo.'}</div>`;
+  if(p.length)h+='<h2>Hábitos pendientes</h2>'+p.map(habitCard).join('');
+  if(buy)h+=`<h2>Súper</h2><div class="card"><div class="info" data-tab="sup">${buy} por comprar ›</div></div>`;
+  if(!v.length&&!r.length&&!p.length&&!buy)h+=`<div class="empty">${db.due.length||db.records.length||db.habits.length||db.items.length?'Todo al corriente ✓':'Agrega lo primero en las pestañas de abajo.'}</div>`;
   h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden>`;
  }else if(tab==='reg'){
   const list=db.records.filter(r=>cat==='Todo'||r.cat===cat).sort((a,b)=>(last(a)||'').localeCompare(last(b)||''));
   h='<h1>Registro</h1><div class="chips">'+['Todo',...CATS].map(c=>`<button class="${c===cat?'':'sec'}" data-cat="${c}">${c}</button>`).join('')+'</div>';
   h+=list.map(recordCard).join('')||'<div class="empty">¿Cuándo fue la última vez que cambiaste el aceite o desparasitaste al perro?</div>';
   h+='<button class="wide" data-rec="">+ Nuevo registro</button>';
- }else{
+ }else if(tab==='ven'){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
+ }else if(tab==='hab'){
+  h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar al perro…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
+ }else{
+  const list=[...db.items].sort((a,b)=>a.name.localeCompare(b.name,'es')),buy=list.filter(i=>i.buy),have=list.filter(i=>!i.buy);
+  h='<h1>Súper</h1><form id="add"><input name="item" placeholder="Agregar a la lista" autocomplete="off" enterkeyhint="done"><button>+</button></form>';
+  h+='<h2>Por comprar</h2>'+(buy.map(itemCard).join('')||'<div class="empty">Nada por comprar.</div>');
+  if(have.length)h+='<h2>En despensa</h2>'+have.map(itemCard).join('');
  }
  $('#app').innerHTML=h;
- $('#nav').innerHTML=[['hoy','Hoy'],['reg','Registro'],['ven','Vencimientos']].map(([k,n])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${n}</button>`).join('');
+ $('#nav').innerHTML=[['hoy','Hoy'],['reg','Registro'],['ven','Vence'],['hab','Hábitos'],['sup','Súper']].map(([k,n])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${n}</button>`).join('');
 }
 
 const opts=(list,sel)=>list.map(o=>{const [v,n]=Array.isArray(o)?o:[o,o];return `<option value="${v}" ${v==sel?'selected':''}>${n}</option>`}).join('');
@@ -80,6 +99,17 @@ function editDue(id){
  f=>{const o=v||{id:uid()};Object.assign(o,{name:f.name.trim(),type:f.type,date:f.date,day:Number(f.date.slice(8)),warn:Number(f.warn),repeat:Number(f.repeat)});if(!v)db.due.push(o)},
  v&&(()=>db.due=db.due.filter(x=>x!==v)));
 }
+function editHabit(id){
+ const h=db.habits.find(x=>x.id===id);
+ form(`<label>Hábito</label><input name="name" required value="${h?esc(h.name):''}" placeholder="Leer 10 minutos">`,
+ f=>{if(h)h.name=f.name.trim();else db.habits.push({id:uid(),name:f.name.trim(),log:[]})},
+ h&&(()=>db.habits=db.habits.filter(x=>x!==h)));
+}
+function editItem(id){
+ const i=db.items.find(x=>x.id===id);
+ form(`<label>Producto</label><input name="name" required value="${esc(i.name)}">`,
+ f=>i.name=f.name.trim(),()=>db.items=db.items.filter(x=>x!==i));
+}
 async function exportData(){
  const name='upkeep-respaldo-'+today()+'.json';
  const file=new File([JSON.stringify({...db,lastBackup:today()})],name,{type:'application/json'});
@@ -93,15 +123,18 @@ async function importData(file){
  try{
   const d=JSON.parse(await file.text());
   const day=/^\d{4}-\d{2}-\d{2}$/;
+  d.habits=d.habits||[];d.items=d.items||[];
   const ok=Array.isArray(d.records)&&Array.isArray(d.due)
    &&d.records.every(r=>/^\w+$/.test(r.id)&&CATS.includes(r.cat)&&Array.isArray(r.log)&&r.log.every(x=>day.test(x)))
-   &&d.due.every(v=>/^\w+$/.test(v.id)&&TYPES.includes(v.type)&&day.test(v.date));
+   &&d.due.every(v=>/^\w+$/.test(v.id)&&TYPES.includes(v.type)&&day.test(v.date))
+   &&d.habits.every(h=>/^\w+$/.test(h.id)&&Array.isArray(h.log)&&h.log.every(x=>day.test(x)))
+   &&d.items.every(i=>/^\w+$/.test(i.id)&&typeof i.name==='string');
   if(!ok)throw 0;
   if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){db=d;save()}
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -110,8 +143,19 @@ document.addEventListener('click',e=>{
  else if(d.cat){cat=d.cat;render()}
  else if(d.done){const r=db.records.find(x=>x.id===d.done);if(!r.log.includes(today())){r.log.push(today());r.log.sort();save()}}
  else if(d.renew){const v=db.due.find(x=>x.id===d.renew);if(confirm('¿Mover al siguiente periodo?')){v.date=addMonths(v.date,v.repeat,v.day);save()}}
+ else if(d.check){const h=db.habits.find(x=>x.id===d.check),t=today();h.log=h.log.includes(t)?h.log.filter(x=>x!==t):[...h.log,t];save()}
+ else if(d.move){const i=db.items.find(x=>x.id===d.move);i.buy=!i.buy;save()}
+ else if(d.item)editItem(d.item);
+ else if('hab' in d)editHabit(d.hab);
  else if('rec' in d)editRecord(d.rec);
  else if('due' in d)editDue(d.due);
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='add')return;e.preventDefault();
+ const name=e.target.item.value.trim();if(!name)return;
+ const old=db.items.find(i=>i.name.toLowerCase()===name.toLowerCase());
+ if(old)old.buy=true;else db.items.push({id:uid(),name,buy:true});
+ save();$('#add input').focus();
 });
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])importData(e.target.files[0])});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
