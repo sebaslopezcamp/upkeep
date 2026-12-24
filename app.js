@@ -1,6 +1,11 @@
 const KEY='upkeep:data',CATS=['Casa','Perro','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
 // Tabler Icons (https://tabler.io/icons), MIT License, (c) Paweł Kuna
 const ICONS={
+ off:'<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"/>',
+ on:'<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"/><path d="M9 12l2 2l4 -4"/>',
+ trash:'<path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>',
+ edit:'<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>',
+ x:'<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
  set:'<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
  hoy:'<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
  reg:'<path d="M12 7v5l3 3"/><path d="M13 20.94a9 9 0 1 0 -4.087 -.49"/><path d="M4 21h5v-5"/>',
@@ -12,7 +17,7 @@ const ACCENTS={Terracota:'#d97757',Azul:'#6ea8fe',Verde:'#7cc7a0',Morado:'#b197f
 const $=s=>document.querySelector(s);
 let db={records:[],due:[],habits:[],items:[],accent:'Terracota',fuel:[],weights:[],food:null,lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-let tab='hoy',cat='Todo';
+let tab='hoy',cat='Todo',view='list';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('No se pudo guardar en este teléfono.')}render()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -45,7 +50,9 @@ function habitCard(h){
  const done=h.log.includes(today());
  const week=[6,5,4,3,2,1,0].map(i=>`<i class="${h.log.includes(shift(today(),-i))?'on':''}"></i>`).join('');
  return `<div class="card"><div class="info" data-hab="${h.id}"><b>${esc(h.name)}</b><div class="sub">Racha: ${days(streak(h))}</div><div class="week">${week}</div></div><button class="${done?'sec':''}" data-check="${h.id}">${done?'✓ Hecho':'Marcar'}</button></div>`}
-const itemCard=i=>`<div class="card"><div class="info" data-item="${i.id}"><b>${esc(i.name)}</b></div><button class="${i.buy?'':'sec'}" data-move="${i.id}">${i.buy?'Comprado':'Se acabó'}</button></div>`;
+// Every item lives in the master list; buy = on this week's list, got = already in the cart.
+const act=(attr,id,name,label)=>`<button class="ib" data-${attr}="${id}" aria-label="${label}">${icon(name)}</button>`;
+const checkRow=(attr,i,checked,extra)=>`<div class="card ${attr==='got'&&checked?'done':''}"><button class="check" data-${attr}="${i.id}" aria-pressed="${checked}">${icon(checked?'on':'off')}<span>${esc(i.name)}</span></button>${extra}</div>`;
 
 const dec=(n,d=1)=>n.toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d});
 const row=(attr,id,title,sub)=>`<div class="card"><div class="info" data-${attr}="${id}"><b>${title}</b><div class="sub">${sub}</div></div></div>`;
@@ -84,7 +91,7 @@ function render(){
  const sorted=[...db.due].sort((a,b)=>a.date.localeCompare(b.date));
  if(tab==='hoy'){
   const v=sorted.filter(dueSoon),r=db.records.filter(recordDue);
-  const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy).length;
+  const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy&&!i.got).length;
   const low=db.food&&foodLeft()<=7;
   h='<div class="top"><h1>Hoy</h1><button class="gear" data-tab="set" aria-label="Ajustes">'+icon('set')+'</button></div>';
   const n=(c,some,none)=>c?c+' '+some:none;
@@ -109,14 +116,20 @@ function render(){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
  }else if(tab==='set'){
   h='<h1>Ajustes</h1><h2>Color de acento</h2><div class="colors">'+Object.entries(ACCENTS).map(([name,c])=>`<button data-accent="${name}" aria-pressed="${name===db.accent}" class="${name===db.accent?'on':''}"><i style="background:${c}"></i>${name}</button>`).join('')+'</div>';
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 9</div>`;
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 10</div>`;
  }else if(tab==='hab'){
   h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar al perro…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
  }else{
-  const list=[...db.items].sort((a,b)=>a.name.localeCompare(b.name,'es')),buy=list.filter(i=>i.buy),have=list.filter(i=>!i.buy);
-  h='<h1>Súper</h1><form id="add"><input name="item" placeholder="Agregar a la lista" autocomplete="off" enterkeyhint="done"><button>+</button></form>';
-  h+='<h2>Por comprar</h2>'+(buy.map(itemCard).join('')||'<div class="empty">Nada por comprar.</div>');
-  if(have.length)h+='<h2>En despensa</h2>'+have.map(itemCard).join('');
+  const list=[...db.items].sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  h='<h1>Súper</h1><div class="chips">'+[['list','Mi lista'],['master','Lista maestra']].map(([k,n])=>`<button class="${k===view?'':'sec'}" data-view="${k}">${n}</button>`).join('')+'</div>';
+  h+=`<form id="add"><input name="item" placeholder="${view==='list'?'Agregar a mi lista':'Nuevo producto'}" autocomplete="off" enterkeyhint="done"><button>+</button></form>`;
+  if(view==='master'){
+   h+='<h2>Marca lo que necesitas</h2>'+(list.map(i=>checkRow('pick',i,!!i.buy,act('item',i.id,'edit','Editar')+act('del',i.id,'trash','Borrar'))).join('')||'<div class="empty">Agrega los productos que sueles comprar.</div>');
+  }else{
+   const todo=list.filter(i=>i.buy&&!i.got),got=list.filter(i=>i.buy&&i.got),row=i=>checkRow('got',i,!!i.got,act('unpick',i.id,'x','Quitar de mi lista'));
+   h+='<h2>Por agarrar</h2>'+(todo.map(row).join('')||`<div class="empty">${got.length?'Ya tienes todo ✓':'Tu lista está vacía. Ármala desde la lista maestra.'}</div>`);
+   if(got.length)h+='<h2>En el carrito</h2>'+got.map(row).join('')+'<button class="wide" id="finish">Terminar mandado</button>';
+  }
  }
  $('#app').innerHTML=h;
  if(tab!=='hoy')$('#app').insertAdjacentHTML('afterbegin','<button class="back" data-tab="hoy">‹ Inicio</button>');
@@ -207,7 +220,7 @@ async function importData(file){
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-fuel],[data-weight],[data-food],[data-dog],[data-accent],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-view],[data-pick],[data-got],[data-unpick],[data-del],#finish,[data-fuel],[data-weight],[data-food],[data-dog],[data-accent],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -217,7 +230,12 @@ document.addEventListener('click',e=>{
  else if(d.done){const r=db.records.find(x=>x.id===d.done);if(!r.log.includes(today())){r.log.push(today());r.log.sort();save()}}
  else if(d.renew){const v=db.due.find(x=>x.id===d.renew);if(confirm('¿Mover al siguiente periodo?')){v.date=addMonths(v.date,v.repeat,v.day);save()}}
  else if(d.check){const h=db.habits.find(x=>x.id===d.check),t=today();h.log=h.log.includes(t)?h.log.filter(x=>x!==t):[...h.log,t];save()}
- else if(d.move){const i=db.items.find(x=>x.id===d.move);i.buy=!i.buy;save()}
+ else if(d.view){view=d.view;render()}
+ else if(d.pick){const i=db.items.find(x=>x.id===d.pick);i.buy=!i.buy;i.got=false;save()}
+ else if(d.got){const i=db.items.find(x=>x.id===d.got);i.got=!i.got;save()}
+ else if(d.unpick){const i=db.items.find(x=>x.id===d.unpick);i.buy=i.got=false;save()}
+ else if(d.del){const i=db.items.find(x=>x.id===d.del);if(confirm('¿Borrar "'+i.name+'" de la lista maestra?')){db.items=db.items.filter(x=>x!==i);save()}}
+ else if(t.id==='finish'){if(confirm('¿Terminar mandado? Lo del carrito sale de tu lista.')){db.items.forEach(i=>{if(i.got)i.buy=i.got=false});save()}}
  else if(d.item)editItem(d.item);
  else if('hab' in d)editHabit(d.hab);
  else if(d.accent){db.accent=d.accent;save()}
@@ -232,7 +250,8 @@ document.addEventListener('submit',e=>{
  if(e.target.id!=='add')return;e.preventDefault();
  const name=e.target.item.value.trim();if(!name)return;
  const old=db.items.find(i=>i.name.toLowerCase()===name.toLowerCase());
- if(old)old.buy=true;else db.items.push({id:uid(),name,buy:true});
+ const add=view==='list';
+ if(old){if(add){old.buy=true;old.got=false}}else db.items.push({id:uid(),name,buy:add,got:false});
  save();$('#add input').focus();
 });
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])importData(e.target.files[0])});
