@@ -1,4 +1,12 @@
 const KEY='upkeep:data',CATS=['Casa','Perro','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
+// Tabler Icons (https://tabler.io/icons), MIT License, (c) Paweł Kuna
+const ICONS={
+ hoy:'<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
+ reg:'<path d="M12 7v5l3 3"/><path d="M13 20.94a9 9 0 1 0 -4.087 -.49"/><path d="M4 21h5v-5"/>',
+ ven:'<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
+ hab:'<path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"/>',
+ sup:'<path d="M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/>'};
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const $=s=>document.querySelector(s);
 let db={records:[],due:[],habits:[],items:[],lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -66,7 +74,7 @@ function render(){
   if(have.length)h+='<h2>En despensa</h2>'+have.map(itemCard).join('');
  }
  $('#app').innerHTML=h;
- $('#nav').innerHTML=[['hoy','Hoy'],['reg','Registro'],['ven','Vence'],['hab','Hábitos'],['sup','Súper']].map(([k,n])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${n}</button>`).join('');
+ $('#nav').innerHTML=[['hoy','Hoy'],['reg','Registro'],['ven','Vence'],['hab','Hábitos'],['sup','Súper']].map(([k,n])=>`<button class="${k===tab?'on':''}" data-tab="${k}" aria-label="${n}">${icon(k)}</button>`).join('');
 }
 
 const opts=(list,sel)=>list.map(o=>{const [v,n]=Array.isArray(o)?o:[o,o];return `<option value="${v}" ${v==sel?'selected':''}>${n}</option>`}).join('');
