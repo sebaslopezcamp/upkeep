@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Upkeep">
+<meta name="theme-color" content="#262624">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Upkeep</title>
+<style>
+:root{color-scheme:dark;--bg:#262624;--card:#30302e;--tx:#faf9f5;--mut:#a6a39a;--line:#42413d;--ac:#d97757;--acx:#1f1e1d;--bad:#f28b82;--warn:#e5b567}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom))}
+h1{font-family:ui-serif,Georgia,serif;font-weight:500;font-size:32px;margin:18px 0 12px}h2{font-size:13px;text-transform:uppercase;color:var(--mut);margin:20px 4px 8px}
+.card{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.info{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.bad{color:var(--bad)}.warn{color:var(--warn)}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--ac);color:var(--acx);font-weight:600}
+button.sec{background:var(--line);color:var(--tx)}button.del{background:none;color:var(--bad)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.chips button{white-space:nowrap;padding:7px 12px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:16px 4px}nav button.on{color:var(--ac)}
+.wide{width:100%;margin-top:8px}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--tx);width:min(92vw,420px);padding:18px;max-height:85vh}
+dialog::backdrop{background:#0008}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);min-height:44px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.hist{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<script src="app.js"></script>
+</body>
+</html>
