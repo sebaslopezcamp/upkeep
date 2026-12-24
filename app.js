@@ -1,4 +1,4 @@
-const KEY='upkeep:data',CATS=['Casa','Perro','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
+const KEY='upkeep:data',CATS=['Casa','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
 // Tabler Icons (https://tabler.io/icons), MIT License, (c) Paweł Kuna
 const ICONS={
  off:'<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"/>',
@@ -15,8 +15,10 @@ const ICONS={
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const ACCENTS={Terracota:'#d97757',Azul:'#6ea8fe',Verde:'#7cc7a0',Morado:'#b197fc',Rosa:'#f28cb1',Amarillo:'#e5c15c',Turquesa:'#5ec8c4'};
 const $=s=>document.querySelector(s);
-let db={records:[],due:[],habits:[],items:[],accent:'Terracota',fuel:[],weights:[],food:null,lastBackup:null};
+let db={records:[],due:[],habits:[],items:[],accent:'Terracota',fuel:[],lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const migrate=d=>(d.records||[]).forEach(r=>{if(r.cat==='Perro')r.cat='Personal'});
+migrate(db);
 let tab='hoy',cat='Todo',view='list';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('No se pudo guardar en este teléfono.')}render()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -74,17 +76,6 @@ function fuelSection(){
  h+=list.slice(0,10).map(x=>row('fuel',x.id,`${dec(x.liters)} L · $${dec(x.cost,2)}`,`${fmt(x.date)} · ${x.km.toLocaleString('es-MX')} km${s.per[x.id]?' · '+dec(s.per[x.id])+' km/l':''}${x.full?'':' · parcial'}`)).join('');
  return h+'<button class="sec wide" data-fuel="">+ Carga de gasolina</button>';
 }
-// Days of food left in the bag; negative means it should be gone already.
-const foodLeft=()=>Math.floor(db.food.bag*1000/db.food.grams)-diff(db.food.opened,today());
-function foodText(){const n=foodLeft();return n<=0?'Ya se debió acabar':'Alcanza para '+days(n)+' más'}
-function dogSection(){
- const list=[...db.weights].sort((a,b)=>b.date.localeCompare(a.date));
- let h='<h2>Peso</h2>'+list.slice(0,10).map((x,i)=>{const p=list[i+1],d=p?x.kg-p.kg:0;return row('weight',x.id,dec(x.kg)+' kg',fmt(x.date)+(p?` · ${d>0?'+':''}${dec(d)} kg`:''))}).join('');
- h+='<button class="sec wide" data-weight="">+ Registrar peso</button><h2>Comida</h2>';
- if(db.food)h+=row('food','1',esc(db.food.name),`${db.food.grams} g al día · costal de ${db.food.bag} kg · ${foodText()}`);
- return h+`<button class="sec wide" data-food="">${db.food?'Abrí costal nuevo':'+ Agregar comida'}</button>`;
-}
-
 function render(){
  document.documentElement.style.setProperty('--ac',ACCENTS[db.accent]||ACCENTS.Terracota);
  let h='';
@@ -92,7 +83,6 @@ function render(){
  if(tab==='hoy'){
   const v=sorted.filter(dueSoon),r=db.records.filter(recordDue);
   const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy&&!i.got).length;
-  const low=db.food&&foodLeft()<=7;
   h='<div class="top"><h1>Hoy</h1><button class="gear" data-tab="set" aria-label="Ajustes">'+icon('set')+'</button></div>';
   const n=(c,some,none)=>c?c+' '+some:none;
   h+='<div class="grid">'+[
@@ -101,26 +91,24 @@ function render(){
    ['hab','Hábitos',n(p.length,p.length===1?'pendiente':'pendientes',db.habits.length?'Todo hecho':'Sin hábitos')],
    ['sup','Súper',n(buy,'por comprar','Lista vacía')]
   ].map(([k,name,sub])=>`<button class="tile" data-tab="${k}">${icon(k)}<b>${name}</b><span class="sub">${sub}</span></button>`).join('')+'</div>';
-  if(low)h+=`<h2>Comida del perro</h2><div class="card"><div class="info" data-dog="1"><b>${esc(db.food.name)}</b><div class="sub warn">${foodText()} ›</div></div></div>`;
   if(v.length)h+='<h2>Vencimientos</h2>'+v.map(dueCard).join('');
   if(r.length)h+='<h2>Ya toca</h2>'+r.map(recordCard).join('');
   if(p.length)h+='<h2>Hábitos pendientes</h2>'+p.map(habitCard).join('');
  }else if(tab==='reg'){
   const list=db.records.filter(r=>cat==='Todo'||r.cat===cat).sort((a,b)=>(last(a)||'').localeCompare(last(b)||''));
   h='<h1>Registro</h1><div class="chips">'+['Todo',...CATS].map(c=>`<button class="${c===cat?'':'sec'}" data-cat="${c}">${c}</button>`).join('')+'</div>';
-  h+=list.map(recordCard).join('')||'<div class="empty">¿Cuándo fue la última vez que cambiaste el aceite o desparasitaste al perro?</div>';
+  h+=list.map(recordCard).join('')||'<div class="empty">¿Cuándo fue la última vez que cambiaste el aceite o el filtro del agua?</div>';
   h+='<button class="wide" data-rec="">+ Nuevo registro</button>';
   if(cat==='Coche')h+=fuelSection();
-  if(cat==='Perro')h+=dogSection();
  }else if(tab==='ven'){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
  }else if(tab==='set'){
   // A custom menu: the native iOS one can't draw color circles.
   const sel=ACCENTS[db.accent]?db.accent:'Terracota',dot=n=>`<i style="background:${ACCENTS[n]}"></i>`;
   h='<h1>Ajustes</h1><h2>Color de acento</h2><details class="menu"><summary>'+dot(sel)+`<span>${sel}</span>⌄</summary><div>`+Object.keys(ACCENTS).map(n=>`<button data-accent="${n}" aria-pressed="${n===sel}">${dot(n)}<span>${n}</span>${n===sel?'✓':''}</button>`).join('')+'</div></details>';
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 12</div>`;
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 13</div>`;
  }else if(tab==='hab'){
-  h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar al perro…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
+  h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
  }else{
   const list=[...db.items].sort((a,b)=>a.name.localeCompare(b.name,'es'));
   h='<h1>Súper</h1><div class="chips">'+[['list','Mi lista'],['master','Lista maestra']].map(([k,n])=>`<button class="${k===view?'':'sec'}" data-view="${k}">${n}</button>`).join('')+'</div>';
@@ -188,12 +176,6 @@ function editEntry(key,id,fields,read){
 }
 const editFuel=id=>editEntry('fuel',id,x=>dateInput('Fecha',x?x.date:today())+numInput('km','Kilometraje del tablero',x&&x.km,1)+numInput('liters','Litros',x&&x.liters,0.001)+numInput('cost','Total pagado ($)',x&&x.cost,0.01)+`<label>¿Llenaste el tanque?</label><select name="full">${opts([[1,'Sí, lleno'],[0,'No, parcial']],x&&!x.full?0:1)}</select>`,
  f=>({date:f.date,km:Number(f.km),liters:Number(f.liters),cost:Number(f.cost),full:f.full==='1'}));
-const editWeight=id=>editEntry('weights',id,x=>dateInput('Fecha',x?x.date:today())+numInput('kg','Peso (kg)',x&&x.kg,0.1),f=>({date:f.date,kg:Number(f.kg)}));
-function editFood(fresh){
- const x=db.food;
- form(`<label>Comida</label><input name="name" required value="${x?esc(x.name):''}" placeholder="Marca de croquetas">`+numInput('bag','Tamaño del costal (kg)',x&&x.bag,0.1)+numInput('grams','Gramos al día',x&&x.grams,1)+dateInput('Fecha en que abriste el costal',fresh||!x?today():x.opened),
- f=>db.food={name:f.name.trim(),bag:Number(f.bag),grams:Number(f.grams),opened:f.date},x&&!fresh&&(()=>db.food=null));
-}
 async function exportData(){
  const name='upkeep-respaldo-'+today()+'.json';
  const file=new File([JSON.stringify({...db,lastBackup:today()})],name,{type:'application/json'});
@@ -207,23 +189,22 @@ async function importData(file){
  try{
   const d=JSON.parse(await file.text());
   const day=/^\d{4}-\d{2}-\d{2}$/;
-  d.habits=d.habits||[];d.items=d.items||[];d.fuel=d.fuel||[];d.weights=d.weights||[];d.food=d.food||null;
+  d.habits=d.habits||[];d.items=d.items||[];d.fuel=d.fuel||[];
   const pos=n=>Number.isFinite(n)&&n>0,entry=x=>/^\w+$/.test(x.id)&&day.test(x.date);
+  migrate(d);
   const ok=Array.isArray(d.records)&&Array.isArray(d.due)
    &&d.records.every(r=>/^\w+$/.test(r.id)&&CATS.includes(r.cat)&&Array.isArray(r.log)&&r.log.every(x=>day.test(x)))
    &&d.due.every(v=>/^\w+$/.test(v.id)&&TYPES.includes(v.type)&&day.test(v.date))
    &&d.habits.every(h=>/^\w+$/.test(h.id)&&Array.isArray(h.log)&&h.log.every(x=>day.test(x)))
    &&d.items.every(i=>/^\w+$/.test(i.id)&&typeof i.name==='string')
-   &&d.fuel.every(x=>entry(x)&&pos(x.km)&&pos(x.liters)&&pos(x.cost))
-   &&d.weights.every(x=>entry(x)&&pos(x.kg))
-   &&(!d.food||(typeof d.food.name==='string'&&pos(d.food.bag)&&pos(d.food.grams)&&day.test(d.food.opened)));
+   &&d.fuel.every(x=>entry(x)&&pos(x.km)&&pos(x.liters)&&pos(x.cost));
   if(!ok)throw 0;
   if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){db=d;save()}
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
  const menu=$('.menu[open]');if(menu&&!menu.contains(e.target))menu.open=false;
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-view],[data-pick],[data-got],[data-unpick],[data-del],#finish,[data-fuel],[data-weight],[data-food],[data-dog],[data-accent],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-view],[data-pick],[data-got],[data-unpick],[data-del],#finish,[data-fuel],[data-accent],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -242,10 +223,7 @@ document.addEventListener('click',e=>{
  else if(d.item)editItem(d.item);
  else if('hab' in d)editHabit(d.hab);
  else if(d.accent){db.accent=d.accent;save()}
- else if(d.dog){tab='reg';cat='Perro';render()}
  else if('fuel' in d)editFuel(d.fuel);
- else if('weight' in d)editWeight(d.weight);
- else if('food' in d)editFood(!d.food);
  else if('rec' in d)editRecord(d.rec);
  else if('due' in d)editDue(d.due);
 });
