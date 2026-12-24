@@ -1,14 +1,16 @@
 const KEY='upkeep:data',CATS=['Casa','Perro','Coche','Personal'],TYPES=['Documento','Seguro','Garantía','Suscripción','Otro'];
 // Tabler Icons (https://tabler.io/icons), MIT License, (c) Paweł Kuna
 const ICONS={
+ set:'<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
  hoy:'<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
  reg:'<path d="M12 7v5l3 3"/><path d="M13 20.94a9 9 0 1 0 -4.087 -.49"/><path d="M4 21h5v-5"/>',
  ven:'<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
  hab:'<path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"/>',
  sup:'<path d="M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const ACCENTS={Terracota:'#d97757',Azul:'#6ea8fe',Verde:'#7cc7a0',Morado:'#b197fc',Rosa:'#f28cb1',Amarillo:'#e5c15c',Turquesa:'#5ec8c4'};
 const $=s=>document.querySelector(s);
-let db={records:[],due:[],habits:[],items:[],fuel:[],weights:[],food:null,lastBackup:null};
+let db={records:[],due:[],habits:[],items:[],accent:'Terracota',fuel:[],weights:[],food:null,lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 let tab='hoy',cat='Todo';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('No se pudo guardar en este teléfono.')}render()};
@@ -77,13 +79,14 @@ function dogSection(){
 }
 
 function render(){
+ document.documentElement.style.setProperty('--ac',ACCENTS[db.accent]||ACCENTS.Terracota);
  let h='';
  const sorted=[...db.due].sort((a,b)=>a.date.localeCompare(b.date));
  if(tab==='hoy'){
   const v=sorted.filter(dueSoon),r=db.records.filter(recordDue);
   const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy).length;
   const low=db.food&&foodLeft()<=7;
-  h='<h1>Hoy</h1>';
+  h='<div class="top"><h1>Hoy</h1><button class="gear" data-tab="set" aria-label="Ajustes">'+icon('set')+'</button></div>';
   const n=(c,some,none)=>c?c+' '+some:none;
   h+='<div class="grid">'+[
    ['reg','Registro',n(r.length,r.length===1?'ya toca':'ya tocan','Al corriente')],
@@ -95,7 +98,6 @@ function render(){
   if(v.length)h+='<h2>Vencimientos</h2>'+v.map(dueCard).join('');
   if(r.length)h+='<h2>Ya toca</h2>'+r.map(recordCard).join('');
   if(p.length)h+='<h2>Hábitos pendientes</h2>'+p.map(habitCard).join('');
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 8</div>`;
  }else if(tab==='reg'){
   const list=db.records.filter(r=>cat==='Todo'||r.cat===cat).sort((a,b)=>(last(a)||'').localeCompare(last(b)||''));
   h='<h1>Registro</h1><div class="chips">'+['Todo',...CATS].map(c=>`<button class="${c===cat?'':'sec'}" data-cat="${c}">${c}</button>`).join('')+'</div>';
@@ -105,6 +107,9 @@ function render(){
   if(cat==='Perro')h+=dogSection();
  }else if(tab==='ven'){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
+ }else if(tab==='set'){
+  h='<h1>Ajustes</h1><h2>Color de acento</h2><div class="colors">'+Object.entries(ACCENTS).map(([name,c])=>`<button data-accent="${name}" aria-pressed="${name===db.accent}" class="${name===db.accent?'on':''}"><i style="background:${c}"></i>${name}</button>`).join('')+'</div>';
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 9</div>`;
  }else if(tab==='hab'){
   h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar al perro…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
  }else{
@@ -202,7 +207,7 @@ async function importData(file){
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-fuel],[data-weight],[data-food],[data-dog],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-fuel],[data-weight],[data-food],[data-dog],[data-accent],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -215,6 +220,7 @@ document.addEventListener('click',e=>{
  else if(d.move){const i=db.items.find(x=>x.id===d.move);i.buy=!i.buy;save()}
  else if(d.item)editItem(d.item);
  else if('hab' in d)editHabit(d.hab);
+ else if(d.accent){db.accent=d.accent;save()}
  else if(d.dog){tab='reg';cat='Perro';render()}
  else if('fuel' in d)editFuel(d.fuel);
  else if('weight' in d)editWeight(d.weight);
