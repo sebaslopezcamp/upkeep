@@ -8,7 +8,7 @@ const ICONS={
  sup:'<path d="M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const $=s=>document.querySelector(s);
-let db={records:[],due:[],habits:[],items:[],lastBackup:null};
+let db={records:[],due:[],habits:[],items:[],fuel:[],weights:[],food:null,lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 let tab='hoy',cat='Todo';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('No se pudo guardar en este teléfono.')}render()};
@@ -45,24 +45,59 @@ function habitCard(h){
  return `<div class="card"><div class="info" data-hab="${h.id}"><b>${esc(h.name)}</b><div class="sub">Racha: ${days(streak(h))}</div><div class="week">${week}</div></div><button class="${done?'sec':''}" data-check="${h.id}">${done?'✓ Hecho':'Marcar'}</button></div>`}
 const itemCard=i=>`<div class="card"><div class="info" data-item="${i.id}"><b>${esc(i.name)}</b></div><button class="${i.buy?'':'sec'}" data-move="${i.id}">${i.buy?'Comprado':'Se acabó'}</button></div>`;
 
+const dec=(n,d=1)=>n.toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d});
+const row=(attr,id,title,sub)=>`<div class="card"><div class="info" data-${attr}="${id}"><b>${title}</b><div class="sub">${sub}</div></div></div>`;
+// Full-tank method: km since the previous full fill / liters added since then.
+function fuelStats(){
+ let prev=null,l=0,cost=0,km=0,liters=0,spent=0;const per={};
+ for(const x of [...db.fuel].sort((a,b)=>a.km-b.km)){
+  l+=x.liters;cost+=x.cost;
+  if(!x.full)continue;
+  if(prev!==null&&x.km>prev){per[x.id]=(x.km-prev)/l;km+=x.km-prev;liters+=l;spent+=cost}
+  prev=x.km;l=0;cost=0;
+ }
+ return {per,avg:liters?km/liters:0,perKm:km?spent/km:0};
+}
+function fuelSection(){
+ const s=fuelStats(),list=[...db.fuel].sort((a,b)=>b.km-a.km);
+ let h='<h2>Gasolina</h2>';
+ h+=s.avg?`<div class="card"><div class="info"><b>${dec(s.avg)} km/l en promedio</b><div class="sub">$${dec(s.perKm,2)} por km</div></div></div>`:'<div class="sub">El rendimiento sale a partir de la segunda carga con tanque lleno.</div>';
+ h+=list.slice(0,10).map(x=>row('fuel',x.id,`${dec(x.liters)} L · $${dec(x.cost,2)}`,`${fmt(x.date)} · ${x.km.toLocaleString('es-MX')} km${s.per[x.id]?' · '+dec(s.per[x.id])+' km/l':''}${x.full?'':' · parcial'}`)).join('');
+ return h+'<button class="sec wide" data-fuel="">+ Carga de gasolina</button>';
+}
+// Days of food left in the bag; negative means it should be gone already.
+const foodLeft=()=>Math.floor(db.food.bag*1000/db.food.grams)-diff(db.food.opened,today());
+function foodText(){const n=foodLeft();return n<=0?'Ya se debió acabar':'Alcanza para '+days(n)+' más'}
+function dogSection(){
+ const list=[...db.weights].sort((a,b)=>b.date.localeCompare(a.date));
+ let h='<h2>Peso</h2>'+list.slice(0,10).map((x,i)=>{const p=list[i+1],d=p?x.kg-p.kg:0;return row('weight',x.id,dec(x.kg)+' kg',fmt(x.date)+(p?` · ${d>0?'+':''}${dec(d)} kg`:''))}).join('');
+ h+='<button class="sec wide" data-weight="">+ Registrar peso</button><h2>Comida</h2>';
+ if(db.food)h+=row('food','1',esc(db.food.name),`${db.food.grams} g al día · costal de ${db.food.bag} kg · ${foodText()}`);
+ return h+`<button class="sec wide" data-food="">${db.food?'Abrí costal nuevo':'+ Agregar comida'}</button>`;
+}
+
 function render(){
  let h='';
  const sorted=[...db.due].sort((a,b)=>a.date.localeCompare(b.date));
  if(tab==='hoy'){
   const v=sorted.filter(dueSoon),r=db.records.filter(recordDue);
   const p=db.habits.filter(x=>!x.log.includes(today())),buy=db.items.filter(i=>i.buy).length;
+  const low=db.food&&foodLeft()<=7;
   h='<h1>Hoy</h1>';
+  if(low)h+=`<h2>Comida del perro</h2><div class="card"><div class="info" data-dog="1"><b>${esc(db.food.name)}</b><div class="sub warn">${foodText()} ›</div></div></div>`;
   if(v.length)h+='<h2>Vencimientos</h2>'+v.map(dueCard).join('');
   if(r.length)h+='<h2>Ya toca</h2>'+r.map(recordCard).join('');
   if(p.length)h+='<h2>Hábitos pendientes</h2>'+p.map(habitCard).join('');
   if(buy)h+=`<h2>Súper</h2><div class="card"><div class="info" data-tab="sup">${buy} por comprar ›</div></div>`;
-  if(!v.length&&!r.length&&!p.length&&!buy)h+=`<div class="empty">${db.due.length||db.records.length||db.habits.length||db.items.length?'Todo al corriente ✓':'Agrega lo primero en las pestañas de abajo.'}</div>`;
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 5</div>`;
+  if(!v.length&&!r.length&&!p.length&&!buy&&!low)h+=`<div class="empty">${db.due.length||db.records.length||db.habits.length||db.items.length?'Todo al corriente ✓':'Agrega lo primero en las pestañas de abajo.'}</div>`;
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 6</div>`;
  }else if(tab==='reg'){
   const list=db.records.filter(r=>cat==='Todo'||r.cat===cat).sort((a,b)=>(last(a)||'').localeCompare(last(b)||''));
   h='<h1>Registro</h1><div class="chips">'+['Todo',...CATS].map(c=>`<button class="${c===cat?'':'sec'}" data-cat="${c}">${c}</button>`).join('')+'</div>';
   h+=list.map(recordCard).join('')||'<div class="empty">¿Cuándo fue la última vez que cambiaste el aceite o desparasitaste al perro?</div>';
   h+='<button class="wide" data-rec="">+ Nuevo registro</button>';
+  if(cat==='Coche')h+=fuelSection();
+  if(cat==='Perro')h+=dogSection();
  }else if(tab==='ven'){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
  }else if(tab==='hab'){
@@ -118,6 +153,22 @@ function editItem(id){
  form(`<label>Producto</label><input name="name" required value="${esc(i.name)}">`,
  f=>i.name=f.name.trim(),()=>db.items=db.items.filter(x=>x!==i));
 }
+const numInput=(name,label,value,step)=>`<label>${label}</label><input name="${name}" type="number" inputmode="decimal" min="${step}" step="${step}" required value="${value??''}">`;
+const dateInput=(label,value)=>`<label>${label}</label><input name="date" type="date" required max="${today()}" value="${value}">`;
+// form() requires a name field; these entries have no name of their own.
+const noName='<input type="hidden" name="name" value="-">';
+function editEntry(key,id,fields,read){
+ const x=db[key].find(e=>e.id===id);
+ form(noName+fields(x),f=>{const o=x||{id:uid()};Object.assign(o,read(f));if(!x)db[key].push(o)},x&&(()=>db[key]=db[key].filter(e=>e!==x)));
+}
+const editFuel=id=>editEntry('fuel',id,x=>dateInput('Fecha',x?x.date:today())+numInput('km','Kilometraje del tablero',x&&x.km,1)+numInput('liters','Litros',x&&x.liters,0.001)+numInput('cost','Total pagado ($)',x&&x.cost,0.01)+`<label>¿Llenaste el tanque?</label><select name="full">${opts([[1,'Sí, lleno'],[0,'No, parcial']],x&&!x.full?0:1)}</select>`,
+ f=>({date:f.date,km:Number(f.km),liters:Number(f.liters),cost:Number(f.cost),full:f.full==='1'}));
+const editWeight=id=>editEntry('weights',id,x=>dateInput('Fecha',x?x.date:today())+numInput('kg','Peso (kg)',x&&x.kg,0.1),f=>({date:f.date,kg:Number(f.kg)}));
+function editFood(fresh){
+ const x=db.food;
+ form(`<label>Comida</label><input name="name" required value="${x?esc(x.name):''}" placeholder="Marca de croquetas">`+numInput('bag','Tamaño del costal (kg)',x&&x.bag,0.1)+numInput('grams','Gramos al día',x&&x.grams,1)+dateInput('Fecha en que abriste el costal',fresh||!x?today():x.opened),
+ f=>db.food={name:f.name.trim(),bag:Number(f.bag),grams:Number(f.grams),opened:f.date},x&&!fresh&&(()=>db.food=null));
+}
 async function exportData(){
  const name='upkeep-respaldo-'+today()+'.json';
  const file=new File([JSON.stringify({...db,lastBackup:today()})],name,{type:'application/json'});
@@ -131,18 +182,22 @@ async function importData(file){
  try{
   const d=JSON.parse(await file.text());
   const day=/^\d{4}-\d{2}-\d{2}$/;
-  d.habits=d.habits||[];d.items=d.items||[];
+  d.habits=d.habits||[];d.items=d.items||[];d.fuel=d.fuel||[];d.weights=d.weights||[];d.food=d.food||null;
+  const pos=n=>Number.isFinite(n)&&n>0,entry=x=>/^\w+$/.test(x.id)&&day.test(x.date);
   const ok=Array.isArray(d.records)&&Array.isArray(d.due)
    &&d.records.every(r=>/^\w+$/.test(r.id)&&CATS.includes(r.cat)&&Array.isArray(r.log)&&r.log.every(x=>day.test(x)))
    &&d.due.every(v=>/^\w+$/.test(v.id)&&TYPES.includes(v.type)&&day.test(v.date))
    &&d.habits.every(h=>/^\w+$/.test(h.id)&&Array.isArray(h.log)&&h.log.every(x=>day.test(x)))
-   &&d.items.every(i=>/^\w+$/.test(i.id)&&typeof i.name==='string');
+   &&d.items.every(i=>/^\w+$/.test(i.id)&&typeof i.name==='string')
+   &&d.fuel.every(x=>entry(x)&&pos(x.km)&&pos(x.liters)&&pos(x.cost))
+   &&d.weights.every(x=>entry(x)&&pos(x.kg))
+   &&(!d.food||(typeof d.food.name==='string'&&pos(d.food.bag)&&pos(d.food.grams)&&day.test(d.food.opened)));
   if(!ok)throw 0;
   if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){db=d;save()}
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-move],[data-fuel],[data-weight],[data-food],[data-dog],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -155,6 +210,10 @@ document.addEventListener('click',e=>{
  else if(d.move){const i=db.items.find(x=>x.id===d.move);i.buy=!i.buy;save()}
  else if(d.item)editItem(d.item);
  else if('hab' in d)editHabit(d.hab);
+ else if(d.dog){tab='reg';cat='Perro';render()}
+ else if('fuel' in d)editFuel(d.fuel);
+ else if('weight' in d)editWeight(d.weight);
+ else if('food' in d)editFood(!d.food);
  else if('rec' in d)editRecord(d.rec);
  else if('due' in d)editDue(d.due);
 });
