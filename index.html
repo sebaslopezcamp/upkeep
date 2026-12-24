@@ -46,6 +46,13 @@ button.check{flex:1;min-width:0;display:flex;align-items:center;gap:10px;backgro
 button.ib{background:none;color:var(--mut);padding:8px;line-height:0}.ib svg{width:22px;height:22px}
 .done .check span{text-decoration:line-through;color:var(--mut)}
 body{overflow-x:hidden}
+.menu summary,.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 14px;color:var(--tx);text-align:left}
+.menu summary{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.menu summary::-webkit-details-marker{display:none}
+.menu span{flex:1}.menu i{width:20px;height:20px;border-radius:50%;flex:none}
+.menu div{margin-top:6px;background:#3a3a37;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px #0007}
+.menu button{background:none;border-radius:0;font-weight:400;border-bottom:1px solid #ffffff14}
+.menu button *,.menu summary *{pointer-events:none}
 </style>
 </head>
 <body>
