@@ -57,7 +57,7 @@ function render(){
   if(p.length)h+='<h2>Hábitos pendientes</h2>'+p.map(habitCard).join('');
   if(buy)h+=`<h2>Súper</h2><div class="card"><div class="info" data-tab="sup">${buy} por comprar ›</div></div>`;
   if(!v.length&&!r.length&&!p.length&&!buy)h+=`<div class="empty">${db.due.length||db.records.length||db.habits.length||db.items.length?'Todo al corriente ✓':'Agrega lo primero en las pestañas de abajo.'}</div>`;
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden>`;
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 5</div>`;
  }else if(tab==='reg'){
   const list=db.records.filter(r=>cat==='Todo'||r.cat===cat).sort((a,b)=>(last(a)||'').localeCompare(last(b)||''));
   h='<h1>Registro</h1><div class="chips">'+['Todo',...CATS].map(c=>`<button class="${c===cat?'':'sec'}" data-cat="${c}">${c}</button>`).join('')+'</div>';
@@ -169,4 +169,4 @@ document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
