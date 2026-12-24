@@ -13,7 +13,8 @@ const ICONS={
  hab:'<path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"/>',
  sup:'<path d="M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
-const ACCENTS={Terracota:'#d97757',Azul:'#6ea8fe',Verde:'#7cc7a0',Morado:'#b197fc',Rosa:'#f28cb1',Amarillo:'#e5c15c',Turquesa:'#5ec8c4'};
+const ACCENTS={Terracota:'#d97757',Azul:'#6ea8fe',Verde:'#7cc7a0',Morado:'#b197fc',Rosa:'#f28cb1',Amarillo:'#e5c15c'};
+const DOTS={Terracota:'🟠',Azul:'🔵',Verde:'🟢',Morado:'🟣',Rosa:'🩷',Amarillo:'🟡'};
 const $=s=>document.querySelector(s);
 let db={records:[],due:[],habits:[],items:[],accent:'Terracota',fuel:[],weights:[],food:null,lastBackup:null};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -115,8 +116,9 @@ function render(){
  }else if(tab==='ven'){
   h='<h1>Vencimientos</h1>'+(sorted.map(dueCard).join('')||'<div class="empty">Licencia, seguro, garantías, suscripciones…</div>')+'<button class="wide" data-due="">+ Nuevo vencimiento</button>';
  }else if(tab==='set'){
-  h='<h1>Ajustes</h1><h2>Color de acento</h2><div class="colors">'+Object.entries(ACCENTS).map(([name,c])=>`<button data-accent="${name}" aria-pressed="${name===db.accent}" class="${name===db.accent?'on':''}"><i style="background:${c}"></i>${name}</button>`).join('')+'</div>';
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 10</div>`;
+  // iOS native menus only render text, so the color circle is an emoji.
+  h='<h1>Ajustes</h1><h2>Color de acento</h2><select id="accent" aria-label="Color de acento">'+opts(Object.keys(ACCENTS).map(n=>[n,DOTS[n]+' '+n]),ACCENTS[db.accent]?db.accent:'Terracota')+'</select>';
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 11</div>`;
  }else if(tab==='hab'){
   h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar al perro…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
  }else{
@@ -220,7 +222,7 @@ async function importData(file){
  }catch(e){alert('Ese archivo no es un respaldo de Upkeep.')}
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-view],[data-pick],[data-got],[data-unpick],[data-del],#finish,[data-fuel],[data-weight],[data-food],[data-dog],[data-accent],[data-rmlog],#exp,#imp');
+ const t=e.target.closest('[data-tab],[data-cat],[data-done],[data-renew],[data-rec],[data-due],[data-hab],[data-check],[data-item],[data-view],[data-pick],[data-got],[data-unpick],[data-del],#finish,[data-fuel],[data-weight],[data-food],[data-dog],[data-rmlog],#exp,#imp');
  if(!t)return;const d=t.dataset;
  if(t.id==='exp')exportData();
  else if(t.id==='imp')$('#file').click();
@@ -238,7 +240,6 @@ document.addEventListener('click',e=>{
  else if(t.id==='finish'){if(confirm('¿Terminar mandado? Lo del carrito sale de tu lista.')){db.items.forEach(i=>{if(i.got)i.buy=i.got=false});save()}}
  else if(d.item)editItem(d.item);
  else if('hab' in d)editHabit(d.hab);
- else if(d.accent){db.accent=d.accent;save()}
  else if(d.dog){tab='reg';cat='Perro';render()}
  else if('fuel' in d)editFuel(d.fuel);
  else if('weight' in d)editWeight(d.weight);
@@ -254,7 +255,18 @@ document.addEventListener('submit',e=>{
  if(old){if(add){old.buy=true;old.got=false}}else db.items.push({id:uid(),name,buy:add,got:false});
  save();$('#add input').focus();
 });
+document.addEventListener('change',e=>{if(e.target.id==='accent'){db.accent=e.target.value;save()}});
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])importData(e.target.files[0])});
+let swipe=null;
+const settle=()=>{swipe=null;$('#app').style.transform=''};
+document.addEventListener('touchstart',e=>{const t=e.touches[0];swipe=e.touches.length===1&&t.clientX<=30&&tab!=='hoy'&&!$('#dlg').open?{x:t.clientX,y:t.clientY,dx:0}:null},{passive:true});
+document.addEventListener('touchmove',e=>{
+ if(!swipe)return;const t=e.touches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;
+ if(Math.abs(dy)>Math.abs(dx))return settle();
+ e.preventDefault();swipe.dx=Math.max(0,dx);$('#app').style.transform=`translateX(${swipe.dx}px)`;
+},{passive:false});
+document.addEventListener('touchend',()=>{if(!swipe)return;const back=swipe.dx>80;settle();if(back){tab='hoy';render();scrollTo(0,0)}});
+document.addEventListener('touchcancel',settle);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
