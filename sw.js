@@ -1,4 +1,4 @@
-const CACHE='upkeep-v6',FILES=['./','index.html','app.js','manifest.webmanifest','icon-180.png','icon-512.png'];
+const CACHE='upkeep-v7',FILES=['./','index.html','app.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))))});
 // Only remove Upkeep's own old caches: other apps share the same github.io origin.
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('upkeep-')&&n!==CACHE).map(n=>caches.delete(n))))));
