@@ -39,7 +39,7 @@ function recordCard(r){
  const l=last(r);let t='Sin registro todavía',c='';
  if(l){const d=diff(l,today());t=d===0?'Hoy':'Hace '+days(d);
   if(r.every){const left=r.every-d;t+=left<0?' · atrasado '+days(-left):left===0?' · toca hoy':' · toca en '+days(left);c=left<0?'bad':left===0?'warn':''}}
- return `<div class="card"><div class="info" data-rec="${r.id}"><b>${esc(r.name)}</b><div class="sub ${c}">${r.cat} · ${t}</div></div><button data-done="${r.id}">Hecho</button></div>`}
+ return `<div class="card"><div class="info" data-rec="${r.id}"><b>${esc(r.name)}</b><div class="sub ${c}">${r.cat} · ${t}</div></div><button class="${l===today()?'sec':''}" data-done="${r.id}">${l===today()?'✓ Hecho hoy':'Lo hice hoy'}</button></div>`}
 function dueCard(v){
  const d=diff(today(),v.date);
  const t=d<0?'Venció hace '+days(-d):d===0?'Vence hoy':'Vence en '+days(d);
@@ -106,7 +106,7 @@ function render(){
   // A custom menu: the native iOS one can't draw color circles.
   const sel=ACCENTS[db.accent]?db.accent:'Terracota',dot=n=>`<i style="background:${ACCENTS[n]}"></i>`;
   h='<h1>Ajustes</h1><h2>Color de acento</h2><details class="menu"><summary>'+dot(sel)+`<span>${sel}</span>⌄</summary><div>`+Object.keys(ACCENTS).map(n=>`<button data-accent="${n}" aria-pressed="${n===sel}">${dot(n)}<span>${n}</span>${n===sel?'✓':''}</button>`).join('')+'</div></details>';
-  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 13</div>`;
+  h+=`<h2>Respaldo</h2><div class="sub">${db.lastBackup?'Último: '+fmt(db.lastBackup):'Aún no has exportado un respaldo.'}</div><button class="sec wide" id="exp">Exportar respaldo</button><button class="sec wide" id="imp">Restaurar respaldo</button><input type="file" id="file" accept=".json,application/json" hidden><div class="sub">Versión 14</div>`;
  }else if(tab==='hab'){
   h='<h1>Hábitos</h1>'+(db.habits.map(habitCard).join('')||'<div class="empty">Agua, leer, caminar…</div>')+'<button class="wide" data-hab="">+ Nuevo hábito</button>';
  }else{
@@ -211,7 +211,7 @@ document.addEventListener('click',e=>{
  else if(d.rmlog){const r=db.records.find(x=>x.id===d.id);r.log=r.log.filter(x=>x!==d.rmlog);t.parentElement.remove();save()}
  else if(d.tab){tab=d.tab;render();scrollTo(0,0)}
  else if(d.cat){cat=d.cat;render()}
- else if(d.done){const r=db.records.find(x=>x.id===d.done);if(!r.log.includes(today())){r.log.push(today());r.log.sort();save()}}
+ else if(d.done){const r=db.records.find(x=>x.id===d.done);const t=today();r.log=r.log.includes(t)?r.log.filter(x=>x!==t):[...r.log,t].sort();save()}
  else if(d.renew){const v=db.due.find(x=>x.id===d.renew);if(confirm('¿Mover al siguiente periodo?')){v.date=addMonths(v.date,v.repeat,v.day);save()}}
  else if(d.check){const h=db.habits.find(x=>x.id===d.check),t=today();h.log=h.log.includes(t)?h.log.filter(x=>x!==t):[...h.log,t];save()}
  else if(d.view){view=d.view;render()}
